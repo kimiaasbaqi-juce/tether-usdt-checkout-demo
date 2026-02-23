@@ -1,0 +1,357 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>USDT Checkout Demo (Non‑custodial)</title>
+    <meta
+      name="description"
+      content="Non-custodial USDT checkout + transparency dashboard demo."
+    />
+
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.13.5/dist/ethers.umd.min.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+
+  <body class="min-h-screen bg-slate-950 text-slate-100">
+    <div class="mx-auto max-w-5xl px-4 py-8">
+      <header class="mb-8 flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div class="flex items-center gap-3">
+            <div class="h-10 w-10 rounded-xl bg-emerald-500/20 ring-1 ring-emerald-400/30"></div>
+            <div>
+              <h1 class="text-xl font-semibold leading-tight">
+                USDT Checkout Demo
+              </h1>
+              <p class="text-sm text-slate-300">
+                Non-custodial payments + transparency dashboard
+              </p>
+            </div>
+          </div>
+        </div>
+
+        <div class="flex flex-col items-stretch gap-2 sm:items-end">
+          <div class="text-xs text-slate-300">
+            Wallet:
+            <span id="walletStatus" class="font-medium text-slate-100">Not connected</span>
+          </div>
+          <div class="text-xs text-slate-300">
+            Network:
+            <span id="networkStatus" class="font-medium text-slate-100">—</span>
+          </div>
+          <div class="flex gap-2">
+            <button
+              id="btnConnect"
+              class="rounded-lg bg-emerald-500 px-3 py-2 text-sm font-medium text-slate-950 hover:bg-emerald-400 active:bg-emerald-300"
+            >
+              Connect MetaMask
+            </button>
+            <button
+              id="btnSwitchMainnet"
+              class="rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 ring-1 ring-slate-700 hover:bg-slate-700"
+              title="Switch wallet network to Ethereum Mainnet"
+            >
+              Switch to Mainnet
+            </button>
+          </div>
+        </div>
+      </header>
+
+      <nav class="mb-6 flex flex-wrap gap-2">
+        <button data-route="checkout" class="navbtn navbtn-active">Checkout</button>
+        <button data-route="merchant" class="navbtn">Merchant</button>
+        <button data-route="transparency" class="navbtn">Transparency</button>
+      </nav>
+
+      <main class="space-y-6">
+        <section id="view-checkout" class="view">
+          <div class="grid grid-cols-1 gap-6 lg:grid-cols-5">
+            <div class="lg:col-span-3">
+              <div class="card">
+                <div class="mb-3 flex items-center justify-between">
+                  <h2 class="text-base font-semibold">Pay with USDT</h2>
+                  <span class="pill">ERC‑20 • Ethereum</span>
+                </div>
+
+                <div id="invoiceBanner" class="hidden rounded-xl bg-emerald-500/10 p-4 ring-1 ring-emerald-400/20">
+                  <div class="flex items-start justify-between gap-3">
+                    <div class="text-sm font-medium text-emerald-200">Invoice loaded from link</div>
+                    <button
+                      id="btnClearInvoice"
+                      class="rounded-lg bg-slate-900/60 px-2 py-1 text-xs font-semibold text-slate-100 ring-1 ring-slate-700 hover:bg-slate-800"
+                      type="button"
+                    >
+                      Clear
+                    </button>
+                  </div>
+                  <div class="mt-1 text-xs text-slate-200">
+                    Recipient: <span id="invoiceTo" class="font-mono"></span>
+                  </div>
+                  <div class="mt-1 text-xs text-slate-200">
+                    Amount: <span id="invoiceAmount" class="font-mono"></span> USDT
+                  </div>
+                  <div class="mt-1 text-xs text-slate-200">
+                    Memo: <span id="invoiceMemo" class="font-mono"></span>
+                  </div>
+                </div>
+
+                <div class="mt-5 grid gap-4">
+                  <div>
+                    <label class="label" for="payTo">Recipient address</label>
+                    <input id="payTo" class="input font-mono" placeholder="0x…" />
+                  </div>
+
+                  <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+                    <div>
+                      <label class="label" for="payAmount">Amount (USDT)</label>
+                      <input id="payAmount" class="input font-mono" placeholder="10.00" />
+                      <div class="mt-1 text-xs text-slate-400">USDT uses 6 decimals.</div>
+                    </div>
+                    <div>
+                      <label class="label" for="payMemo">Memo (optional)</label>
+                      <input id="payMemo" class="input" placeholder="Invoice #123" />
+                    </div>
+                  </div>
+
+                  <div class="flex flex-col gap-2 sm:flex-row">
+                    <button
+                      id="btnPay"
+                      class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 disabled:cursor-not-allowed disabled:opacity-40"
+                      disabled
+                    >
+                      Send USDT
+                    </button>
+                    <button
+                      id="btnFillSelf"
+                      class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 ring-1 ring-slate-700 hover:bg-slate-700"
+                      disabled
+                    >
+                      Set recipient = my address
+                    </button>
+                  </div>
+                </div>
+
+                <div class="mt-5">
+                  <div id="checkoutMsg" class="text-sm text-slate-200"></div>
+                </div>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2">
+              <div class="card">
+                <h3 class="text-base font-semibold">Wallet overview</h3>
+                <div class="mt-3 space-y-2 text-sm">
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-300">Address</span>
+                    <span id="meAddr" class="font-mono text-slate-100">—</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-300">USDT balance</span>
+                    <span id="usdtBal" class="font-mono text-slate-100">—</span>
+                  </div>
+                  <div class="flex items-center justify-between">
+                    <span class="text-slate-300">USDT totalSupply</span>
+                    <span id="usdtSupply" class="font-mono text-slate-100">—</span>
+                  </div>
+                </div>
+
+                <div class="mt-4 rounded-xl bg-slate-900/60 p-3 ring-1 ring-slate-800">
+                  <div class="text-xs text-slate-400">
+                    This demo sends an ERC‑20 <span class="font-medium text-slate-200">transfer</span> from your wallet.
+                    Always verify the recipient address.
+                  </div>
+                </div>
+              </div>
+
+              <div class="mt-6 card">
+                <h3 class="text-base font-semibold">Receipt</h3>
+                <div class="mt-3 text-sm text-slate-200">
+                  <div id="receiptEmpty" class="text-slate-400">No payment yet.</div>
+                  <div id="receiptBox" class="hidden space-y-2">
+                    <div>
+                      Tx:
+                      <a
+                        id="receiptLink"
+                        class="font-mono text-emerald-300 underline decoration-emerald-400/40 hover:text-emerald-200"
+                        target="_blank"
+                        rel="noreferrer"
+                      ></a>
+                    </div>
+                    <div>
+                      Status:
+                      <span id="receiptStatus" class="font-medium"></span>
+                    </div>
+                    <div class="grid grid-cols-1 gap-2 rounded-xl bg-slate-900/60 p-3 ring-1 ring-slate-800">
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-400">From</span>
+                        <span id="receiptFrom" class="font-mono text-slate-100">—</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-400">To</span>
+                        <span id="receiptTo" class="font-mono text-slate-100">—</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-400">Amount (USDT)</span>
+                        <span id="receiptAmount" class="font-mono text-slate-100">—</span>
+                      </div>
+                      <div class="flex items-center justify-between gap-2 text-xs">
+                        <span class="text-slate-400">Block</span>
+                        <span id="receiptBlock" class="font-mono text-slate-100">—</span>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-merchant" class="view hidden">
+          <div class="card">
+            <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <h2 class="text-base font-semibold">Merchant invoice link</h2>
+              <span class="pill">Shareable URL + QR</span>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <div>
+                <label class="label" for="mTo">Recipient (your address)</label>
+                <input id="mTo" class="input font-mono" placeholder="0x…" />
+                <div class="mt-1 text-xs text-slate-400">Tip: connect your wallet, then click “Use my address”.</div>
+              </div>
+
+              <div>
+                <label class="label" for="mAmount">Amount (USDT)</label>
+                <input id="mAmount" class="input font-mono" placeholder="25.00" />
+              </div>
+
+              <div class="sm:col-span-2">
+                <label class="label" for="mMemo">Memo</label>
+                <input id="mMemo" class="input" placeholder="Subscription – February" />
+              </div>
+            </div>
+
+            <div class="mt-4 flex flex-col gap-2 sm:flex-row">
+              <button
+                id="btnUseMyAddr"
+                class="rounded-lg bg-slate-800 px-4 py-2 text-sm font-medium text-slate-100 ring-1 ring-slate-700 hover:bg-slate-700"
+                disabled
+              >
+                Use my address
+              </button>
+              <button
+                id="btnCreateInvoice"
+                class="rounded-lg bg-emerald-500 px-4 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+              >
+                Create invoice link
+              </button>
+            </div>
+
+            <div id="invoiceOut" class="mt-5 hidden">
+              <div class="grid grid-cols-1 gap-4 lg:grid-cols-5">
+                <div class="lg:col-span-3">
+                  <div class="rounded-xl bg-slate-900/60 p-4 ring-1 ring-slate-800">
+                    <div class="text-xs text-slate-400">Share this URL</div>
+                    <div class="mt-2 flex flex-col gap-2 sm:flex-row">
+                      <input id="invoiceUrl" class="input font-mono" readonly />
+                      <button
+                        id="btnCopyInvoice"
+                        class="rounded-lg bg-slate-800 px-3 py-2 text-sm font-medium text-slate-100 ring-1 ring-slate-700 hover:bg-slate-700"
+                      >
+                        Copy
+                      </button>
+                      <a
+                        id="btnOpenInvoice"
+                        class="rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400 text-center"
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        Open
+                      </a>
+                    </div>
+                    <div id="merchantMsg" class="mt-3 text-sm text-slate-200"></div>
+                  </div>
+                </div>
+
+                <div class="lg:col-span-2">
+                  <div class="rounded-xl bg-slate-900/60 p-4 ring-1 ring-slate-800">
+                    <div class="text-xs text-slate-400">QR code</div>
+                    <div id="qrBox" class="mt-3 inline-block rounded-lg bg-white p-3"></div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <section id="view-transparency" class="view hidden">
+          <div class="card">
+            <div class="mb-3 flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h2 class="text-base font-semibold">Transparency (live feed)</h2>
+                <p class="text-sm text-slate-300">
+                  Powered by Tether’s public transparency feed.
+                </p>
+              </div>
+              <button
+                id="btnRefreshTransparency"
+                class="rounded-lg bg-emerald-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-emerald-400"
+              >
+                Refresh
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              <div class="rounded-xl bg-slate-900/60 p-4 ring-1 ring-slate-800">
+                <div class="text-xs text-slate-400">USDT net circulation (all chains)</div>
+                <div id="tTotal" class="mt-2 font-mono text-lg text-slate-100">—</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/60 p-4 ring-1 ring-slate-800">
+                <div class="text-xs text-slate-400">Authorized but not issued (sum)</div>
+                <div id="tReserve" class="mt-2 font-mono text-lg text-slate-100">—</div>
+              </div>
+              <div class="rounded-xl bg-slate-900/60 p-4 ring-1 ring-slate-800">
+                <div class="text-xs text-slate-400">Feed timestamp</div>
+                <div id="tUpdated" class="mt-2 font-mono text-lg text-slate-100">—</div>
+              </div>
+            </div>
+
+            <div class="mt-5 overflow-hidden rounded-xl ring-1 ring-slate-800">
+              <table class="w-full text-left text-sm">
+                <thead class="bg-slate-900/60 text-xs text-slate-300">
+                  <tr>
+                    <th class="px-4 py-3">Chain</th>
+                    <th class="px-4 py-3">Total authorized</th>
+                    <th class="px-4 py-3">Authorized not issued</th>
+                    <th class="px-4 py-3">Quarantined</th>
+                  </tr>
+                </thead>
+                <tbody id="tTable" class="divide-y divide-slate-800 bg-slate-950"></tbody>
+              </table>
+            </div>
+
+            <div class="mt-4 text-xs text-slate-400">
+              Source: <a class="underline hover:text-slate-200" href="https://app.tether.to/transparency.json" target="_blank" rel="noreferrer">`app.tether.to/transparency.json`</a>
+            </div>
+          </div>
+        </section>
+      </main>
+
+      <footer class="mt-10 text-xs text-slate-500">
+        Built as a demo for Tether’s ecosystem.
+        Links:
+        <a class="underline hover:text-slate-300" href="https://tether.to/en/" target="_blank" rel="noreferrer">tether.to</a>
+        ·
+        <a class="underline hover:text-slate-300" href="https://tether.to/en/transparency/" target="_blank" rel="noreferrer">Transparency</a>
+        ·
+        <a class="underline hover:text-slate-300" href="https://github.com/tetherto" target="_blank" rel="noreferrer">GitHub</a>
+      </footer>
+    </div>
+
+    <script src="./app.js"></script>
+  </body>
+</html>
+
